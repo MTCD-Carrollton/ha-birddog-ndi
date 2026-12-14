@@ -1,14 +1,9 @@
 # Notes for Next Session: ha-birddog-ndi
 
 ## Immediate Next Steps
-1. **User Verification on v1.3.9**:
-   - Update to `v1.3.9` in HACS.
-   - Restart Home Assistant (`Settings` -> `System` -> `Restart`) to load the updated component.
-   - For `Ndi-Nursery` (`192.168.5.63`):
-     - Check `Ndi-Nursery Decoding Active`: should show `Not running` (Off) while in `Initializing` state.
-     - Check new `Ndi-Nursery Source Status` sensor: shows `Initializing` (mirroring the web page header).
-     - Once the transmitter (`AVTEAMMACSTUDIO` on `192.168.5.78:5961`) is powered on / streaming, verify the status transitions to `Connected`/`Online` and `Decoding Active` turns to `Running`.
-   - For `NDI Foyer` (`192.168.5.61`) and `NDI Fell. Hall` (`192.168.5.62`):
-     - Verify `Current NDI Source` shows `AVTEAMMACSTUDIO (Foyer-NDI)` and `AVTEAMMACSTUDIO (Nursery-NDI)` rather than `No Source`.
-   - For video source selection:
-     - Verify dual-path switching (`/connectTo` and `/videoset`) switches streams smoothly.
+1. **Verify `v1.3.10` Update in HACS**:
+   - In Home Assistant (`ha.mtcd.org`), update **BirdDog NDI** to `v1.3.10` via HACS and restart Home Assistant.
+   - Confirm that pressing `Refresh NDI Sources` on any BirdDog device updates `select.<name>_video_source` within ~3 seconds on the first press.
+   - Select `MTCD-SERVER (MTCD Announcements)` on the desired decoder (`Foyer NDI`, `Ndi-Fellhall`, or `Ndi-Nursery`) and verify `Source Status` transitions to `Connected` / `1920x1080` across VLANs (`192.168.5.x` -> `192.168.1.41:5961`).
+2. **Optional Follow-Up — BirdDog PLAY `1.0.32`/`1.0.34` `/about` Key Mapping**:
+   - Map `FirmwareVersion`, `HardwareVersion`, `NetworkMask`, and `SerialNumber` from PLAY `/about` JSON and sanitize `%!s(<nil>)` from `/operationmode` so PLAY sensors display exact firmware, model (`PLAY`), netmask, MAC, and `Decode` operation mode.

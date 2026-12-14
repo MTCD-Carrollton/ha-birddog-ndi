@@ -1,5 +1,16 @@
 # Change Tracker: ha-birddog-ndi
 
+## [2026-12-14] v1.3.10 - Fix Refresh NDI Sources mDNS Scan Race Condition
+- **Symptoms**: Clicking `Refresh NDI Sources` in Home Assistant did not immediately show the newly started `MTCD-SERVER (MTCD Announcements)` stream in `Video Source` options, and other BirdDog units never listed the new stream until `/refresh` was triggered on each unit.
+- **Root Cause**:
+  1. BirdDog firmware caches discovered NDI sources and only scans for new mDNS `_ndi._tcp` advertisements when `/refresh` is invoked.
+  2. `POST /refresh` returns `200 success` immediately (~15ms) while launching an asynchronous 2–3 second background mDNS scan (including cross-VLAN UniFi mDNS reflection between `192.168.5.x` and `192.168.1.41`).
+  3. `BirdDogRefreshSourcesButton.async_press()` called `coordinator.async_request_refresh()` immediately (0ms delay), reading the pre-scan `/list` response and resetting the 15-second coordinator timer.
+- **Fix**:
+  - `button.py`: Added a 3-second mDNS scan settling delay (`REFRESH_SCAN_DELAY_SECONDS = 3`) between `device.refresh_sources()` and `coordinator.async_request_refresh()`.
+  - `birddog_api.py`: Added `GET /refresh` fallback if `POST /refresh` fails on older firmware.
+- **Validated**: 32/32 unit tests passing; live `/refresh` + 3s `/list` verified across `192.168.5.61`, `.62`, `.63`, and `.83` (all 4 devices discovered `"MTCD-SERVER (MTCD Announcements)": "192.168.1.41:5961"`).
+
 ## [2026-09-18] v1.3.9 - Real-Time Source Status & Accurate Decoding Telemetry via WebSocket (Port 6790)
 - **Symptoms & User Issue**:
   - User reported: "the statuses are still not accurate - the ndu nursery at 192.168.5.63 shows running but the admin page shows initializing".

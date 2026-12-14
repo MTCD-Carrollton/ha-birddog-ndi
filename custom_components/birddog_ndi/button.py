@@ -2,7 +2,10 @@
 
 from __future__ import annotations
 
+import asyncio
 import logging
+
+REFRESH_SCAN_DELAY_SECONDS = 3
 
 from homeassistant.components.button import ButtonDeviceClass, ButtonEntity
 from homeassistant.config_entries import ConfigEntry
@@ -124,4 +127,7 @@ class BirdDogRefreshSourcesButton(BirdDogBaseButton):
         """Handle the button press."""
         _LOGGER.info("Refreshing NDI sources on BirdDog %s", self.coordinator.device.host)
         await self.coordinator.device.refresh_sources()
+        # BirdDog /refresh returns immediately while launching a 2-3s background mDNS scan;
+        # wait before polling /list so newly discovered streams are captured immediately.
+        await asyncio.sleep(REFRESH_SCAN_DELAY_SECONDS)
         await self.coordinator.async_request_refresh()

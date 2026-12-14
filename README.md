@@ -5,13 +5,19 @@
 # BirdDog NDI - Home Assistant Integration
 
 [![HACS Custom](https://img.shields.io/badge/HACS-Custom-orange.svg)](https://hacs.xyz)
-[![GitHub Release](https://img.shields.io/github/v/release/mtcdtech/ha-birddog-ndi)](https://github.com/mtcdtech/ha-birddog-ndi/releases)
+[![GitHub Release](https://img.shields.io/github/v/release/MTCD-Carrollton/ha-birddog-ndi)](https://github.com/MTCD-Carrollton/ha-birddog-ndi/releases)
 
 A custom Home Assistant integration to monitor and control **BirdDog NDI** devices over your local network:
 - **BirdDog PLAY & PLAY PRO**
 - **BirdDog MINI** (HDMI $\leftrightarrow$ NDI Encoder/Decoder)
 - **BirdDog FLEX 4K** (Flex 4K IN, Flex 4K OUT, Flex 4K Backpack)
 - **BirdDog STUDIO**
+
+---
+
+## What's New in v1.3.10
+
+- 🔄 **Reliable "Refresh NDI Sources" Discovery Settling**: Fixed a race condition where pressing `Refresh NDI Sources` called `POST /refresh` and immediately polled `GET /list` milliseconds later—before the BirdDog unit's 2–3s background mDNS discovery scan (including cross-VLAN reflected streams) finished—returning the stale source list and resetting the 15s poll timer. The button now waits 3 seconds for the hardware scan to complete before refreshing Home Assistant's dropdown options, and `refresh_sources()` includes a `GET /refresh` fallback for older firmware.
 
 ---
 

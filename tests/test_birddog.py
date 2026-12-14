@@ -58,8 +58,20 @@ class MockDataUpdateCoordinator:
         self.name = name
         self.update_interval = update_interval
 
+class MockCoordinatorEntity:
+    """Mock CoordinatorEntity base class."""
+    def __class_getitem__(cls, item):
+        return cls
+    def __init__(self, coordinator):
+        self.coordinator = coordinator
+
+class MockButtonEntity:
+    """Mock ButtonEntity base class."""
+
 sys.modules["homeassistant.helpers.update_coordinator"].UpdateFailed = MockUpdateFailed
 sys.modules["homeassistant.helpers.update_coordinator"].DataUpdateCoordinator = MockDataUpdateCoordinator
+sys.modules["homeassistant.helpers.update_coordinator"].CoordinatorEntity = MockCoordinatorEntity
+sys.modules["homeassistant.components.button"].ButtonEntity = MockButtonEntity
 
 class MockConfigFlow:
     """Mock base class for ConfigFlow."""
@@ -560,6 +572,54 @@ class TestBirdDogConfigFlow(unittest.IsolatedAsyncioTestCase):
         with patch.object(device, "fetch_all_data", AsyncMock(side_effect=BirdDogAPIError("404 endpoint"))):
             with self.assertRaises(UpdateFailed):
                 await coordinator._async_update_data()
+
+    async def test_refresh_sources_falls_back_to_get(self):
+        """Test refresh_sources falls back to GET /refresh if POST /refresh fails."""
+        device = BirdDogDevice(host="192.168.5.61", port=8080)
+        mock_req = AsyncMock(side_effect=[BirdDogAPIError("405"), "success"])
+        with patch.object(device, "_request", mock_req):
+            self.assertTrue(await device.refresh_sources())
+            self.assertEqual(mock_req.call_count, 2)
+            mock_req.assert_any_call("POST", "/refresh")
+            mock_req.assert_any_call("GET", "/refresh")
+
+    async def test_refresh_button_waits_for_mdns_scan_before_coordinator_refresh(self):
+        """Test Refresh NDI Sources button waits for background mDNS scan before refreshing coordinator."""
+        from custom_components.birddog_ndi.button import (
+            BirdDogRefreshSourcesButton,
+            REFRESH_SCAN_DELAY_SECONDS,
+        )
+
+        call_order: list[str] = []
+        coordinator = MagicMock()
+        coordinator.device = MagicMock()
+        coordinator.device.host = "192.168.5.61"
+
+        async def _mock_refresh_sources():
+            call_order.append("device_refresh")
+            return True
+
+        async def _mock_sleep(delay):
+            call_order.append(f"sleep:{delay}")
+
+        async def _mock_coord_refresh():
+            call_order.append("coordinator_refresh")
+
+        coordinator.device.refresh_sources = _mock_refresh_sources
+        coordinator.async_request_refresh = _mock_coord_refresh
+
+        btn = BirdDogRefreshSourcesButton(coordinator, MagicMock())
+        with patch("custom_components.birddog_ndi.button.asyncio.sleep", side_effect=_mock_sleep):
+            await btn.async_press()
+
+        self.assertEqual(
+            call_order,
+            [
+                "device_refresh",
+                f"sleep:{REFRESH_SCAN_DELAY_SECONDS}",
+                "coordinator_refresh",
+            ],
+        )
 
 
 if __name__ == "__main__":

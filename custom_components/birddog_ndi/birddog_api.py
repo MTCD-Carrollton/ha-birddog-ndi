@@ -581,12 +581,14 @@ class BirdDogDevice:
         return False
 
     async def refresh_sources(self) -> bool:
-        """Trigger NDI source refresh scan on device."""
-        try:
-            await self._request("POST", ENDPOINT_REFRESH)
-            return True
-        except BirdDogAPIError:
-            return False
+        """Trigger NDI source refresh scan on device (POST with GET fallback)."""
+        for method in ("POST", "GET"):
+            try:
+                await self._request(method, ENDPOINT_REFRESH)
+                return True
+            except BirdDogAPIError as err:
+                _LOGGER.debug("%s %s failed on %s: %s", method, ENDPOINT_REFRESH, self.host, err)
+        return False
 
     async def get_realtime_telemetry(self) -> dict[str, Any]:
         """Fetch live hardware telemetry from BirdDog WebSocket (port 6790) if available."""
