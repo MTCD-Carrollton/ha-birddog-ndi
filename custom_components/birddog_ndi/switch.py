@@ -69,10 +69,16 @@ class BirdDogAudioMuteSwitch(CoordinatorEntity[BirdDogDataUpdateCoordinator], Sw
         """Mute audio."""
         success = await self.coordinator.device.set_audio_mute(True)
         if success:
+            if self.coordinator.data is not None:
+                self.coordinator.data["audio_muted"] = True
+            self.async_write_ha_state()
             await self.coordinator.async_request_refresh()
 
     async def async_turn_off(self, **kwargs: Any) -> None:
         """Unmute audio."""
         success = await self.coordinator.device.set_audio_mute(False)
         if success:
+            if self.coordinator.data is not None:
+                self.coordinator.data["audio_muted"] = False
+            self.async_write_ha_state()
             await self.coordinator.async_request_refresh()

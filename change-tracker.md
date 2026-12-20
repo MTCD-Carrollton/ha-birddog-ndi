@@ -1,5 +1,18 @@
 # Change Tracker: ha-birddog-ndi
 
+## [2026-12-20] v1.3.11 - Offline Detection, Select Unknown Fix, Audio Mute Fallback & PLAY Telemetry
+- **Symptoms**:
+  - Offline/unplugged devices (e.g., `NDI-Decoder` at `192.168.5.101`) continued to report `Online` with stale cached sources.
+  - `select.<name>_video_source` showed `unknown` when `current_source` was `No Source` and `available_sources` contained `None`.
+  - `Audio Mute` switch did not update or fall back to `/enc-settings` / WebSocket `aud_stat`.
+  - BirdDog PLAY units reported `BirdDog Device`, `Unknown` firmware, and `%!s(<nil>)` operation mode.
+- **Root Cause**: `BirdDogConnectionError` inherits from `BirdDogAPIError`, and helper methods (`get_device_info`, `get_current_source`, `get_operation_mode`, `get_available_sources`, `get_audio_mute`, etc.) caught `BirdDogAPIError` and returned empty/cached data, preventing `fetch_all_data()` from raising `BirdDogConnectionError` to the coordinator.
+- **Fix**:
+  - `birddog_api.py`: Re-raise `BirdDogConnectionError` and `BirdDogAuthError` in all API helpers; add `/enc-settings` fallback to `set_audio_mute()` and `aud_stat` fallback in `fetch_all_data()`; map PLAY `/about` keys (`FirmwareVersion`, `HardwareVersion`, `NetworkMask`, `SerialNumber`) and sanitize `%!s(<nil>)` in `get_operation_mode()`.
+  - `select.py`: Map `"No Source"` to `"None"` when `"None"` is in `available_sources`, and keep `"No Source"` in `options` otherwise.
+  - `switch.py`: Optimistically update `audio_muted` state on toggle before refreshing coordinator.
+- **Validated**: 36/36 unit tests passing; `py_compile` and `json.tool` clean; updated `/av-team/ndi` dashboard on `ha.mtcd.org` with all 6 renamed NDI devices.
+
 ## [2026-12-14] v1.3.10 - Fix Refresh NDI Sources mDNS Scan Race Condition
 - **Symptoms**: Clicking `Refresh NDI Sources` in Home Assistant did not immediately show the newly started `MTCD-SERVER (MTCD Announcements)` stream in `Video Source` options, and other BirdDog units never listed the new stream until `/refresh` was triggered on each unit.
 - **Root Cause**:

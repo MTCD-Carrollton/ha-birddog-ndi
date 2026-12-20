@@ -63,7 +63,11 @@ class BirdDogSourceSelect(CoordinatorEntity[BirdDogDataUpdateCoordinator], Selec
         """Return the current selected NDI video source."""
         if not self.coordinator.data:
             return None
-        return self.coordinator.data.get("current_source")
+        current = self.coordinator.data.get("current_source")
+        sources = self.coordinator.data.get("available_sources", [])
+        if current == "No Source" and "No Source" not in sources and "None" in sources:
+            return "None"
+        return current
 
     @property
     def options(self) -> list[str]:
@@ -72,7 +76,7 @@ class BirdDogSourceSelect(CoordinatorEntity[BirdDogDataUpdateCoordinator], Selec
             return []
         sources = list(self.coordinator.data.get("available_sources", []))
         current = self.current_option
-        if current and current not in ("Unknown", "No Source", "None") and current not in sources:
+        if current and current != "Unknown" and current not in sources:
             sources.insert(0, current)
         return sources or ([current] if current else ["No Source"])
 

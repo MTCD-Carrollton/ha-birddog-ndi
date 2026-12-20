@@ -410,6 +410,10 @@ class BirdDogDevice:
                     return data
                 if isinstance(data, str) and data:
                     return {"Version": data}
+            except BirdDogConnectionError:
+                raise
+            except BirdDogAuthError:
+                raise
             except BirdDogAPIError as err:
                 _LOGGER.debug("Endpoint %s failed: %s", ep, err)
         return {}
@@ -422,6 +426,10 @@ class BirdDogDevice:
                 return data
             if isinstance(data, str) and data and not data.startswith("<"):
                 return {"sourceName": data}
+        except BirdDogConnectionError:
+            raise
+        except BirdDogAuthError:
+            raise
         except BirdDogAPIError as err:
             _LOGGER.debug("GET %s failed: %s", ENDPOINT_CONNECT_TO, err)
         return {}
@@ -431,9 +439,15 @@ class BirdDogDevice:
         try:
             data = await self._request("GET", ENDPOINT_OPERATION_MODE)
             if isinstance(data, dict):
-                return data.get("operationmode") or data.get("mode") or data.get("OperationMode")
-            if isinstance(data, str) and data and not data.startswith("<"):
+                mode = data.get("operationmode") or data.get("mode") or data.get("OperationMode")
+                if mode and "<nil>" not in str(mode):
+                    return str(mode)
+            if isinstance(data, str) and data and not data.startswith("<") and "<nil>" not in data:
                 return data
+        except BirdDogConnectionError:
+            raise
+        except BirdDogAuthError:
+            raise
         except BirdDogAPIError as err:
             _LOGGER.debug("GET %s failed: %s", ENDPOINT_OPERATION_MODE, err)
         return None
@@ -469,6 +483,10 @@ class BirdDogDevice:
                     self._source_map.update(source_map)
                     self._available_sources = dict_sources
                     return dict_sources
+        except BirdDogConnectionError:
+            raise
+        except BirdDogAuthError:
+            raise
         except BirdDogAPIError as err:
             _LOGGER.debug("Failed to retrieve NDI sources from %s: %s", ENDPOINT_LIST, err)
 
@@ -545,6 +563,10 @@ class BirdDogDevice:
                     if "ndiaudio" in data:
                         return str(data.get("ndiaudio")).lower() == "mute"
                     return bool(data.get("mute") or data.get("Mute") or data.get("muted"))
+            except BirdDogConnectionError:
+                raise
+            except BirdDogAuthError:
+                raise
             except BirdDogAPIError:
                 pass
         return False
@@ -555,8 +577,21 @@ class BirdDogDevice:
             try:
                 await self._request("POST", ep, json_data={"mute": mute})
                 return True
+            except (BirdDogConnectionError, BirdDogAuthError):
+                raise
             except BirdDogAPIError:
                 pass
+        try:
+            await self._request(
+                "POST",
+                "/enc-settings",
+                json_data={"ndiaudio": "mute" if mute else "active"},
+            )
+            return True
+        except (BirdDogConnectionError, BirdDogAuthError):
+            raise
+        except BirdDogAPIError:
+            pass
         return False
 
     async def reboot(self) -> bool:
@@ -576,6 +611,8 @@ class BirdDogDevice:
             try:
                 await self._request("POST", ep)
                 return True
+            except (BirdDogConnectionError, BirdDogAuthError):
+                raise
             except BirdDogAPIError:
                 pass
         return False
@@ -586,6 +623,8 @@ class BirdDogDevice:
             try:
                 await self._request(method, ENDPOINT_REFRESH)
                 return True
+            except (BirdDogConnectionError, BirdDogAuthError):
+                raise
             except BirdDogAPIError as err:
                 _LOGGER.debug("%s %s failed on %s: %s", method, ENDPOINT_REFRESH, self.host, err)
         return False
@@ -662,17 +701,25 @@ class BirdDogDevice:
             or info.get("MacAddress")
             or info.get("MAC")
             or info.get("mac")
+            or info.get("SerialNumber")
             or "Unknown"
         )
 
         # Network config method (DHCP vs Static)
         network_mode = info.get("NetworkConfigMethod") or "DHCP"
         ip_address = info.get("IPAddress") or info.get("ip") or self.host
-        netmask = info.get("Netmask") or "Unknown"
+        netmask = info.get("Netmask") or info.get("NetworkMask") or "Unknown"
         gateway = info.get("GateWay") or info.get("Gateway") or "Unknown"
 
         # Model and firmware resolution (detects MINI, FLEX, PLAY, PLAY PRO, STUDIO)
-        raw_model = str(info.get("Model") or info.get("model") or info.get("DeviceType") or "").upper()
+        raw_model = str(
+            info.get("Model")
+            or info.get("model")
+            or info.get("DeviceType")
+            or info.get("HardwareVersion")
+            or info.get("ProductName")
+            or ""
+        ).upper()
         device_name = (
             info.get("DeviceName")
             or info.get("MyHostName")
@@ -702,10 +749,21 @@ class BirdDogDevice:
             except Exception:
                 model = info.get("Model") or info.get("model") or "BirdDog Device"
 
-        firmware = info.get("Version") or info.get("firmware") or info.get("version") or "Unknown"
+        firmware = (
+            info.get("Version")
+            or info.get("FirmwareVersion")
+            or info.get("firmwareVersion")
+            or info.get("firmware")
+            or info.get("version")
+            or "Unknown"
+        )
 
         # Operating mode (Decode vs Encode)
         final_op_mode = op_mode or ("Decode" if "PLAY" in model else "Encode")
+
+        # Fallback mute state from real-time WebSocket telemetry if HTTP endpoint didn't report muted
+        if not mute_state and rt and str(rt.get("aud_stat", "")).lower() == "mute":
+            mute_state = True
 
         # Accurate decoding active state: must have positive signal, not initializing/no signal
         is_decoding = False

@@ -621,6 +621,88 @@ class TestBirdDogConfigFlow(unittest.IsolatedAsyncioTestCase):
             ],
         )
 
+    async def test_fetch_all_data_raises_connection_error_when_offline(self):
+        """Test fetch_all_data raises BirdDogConnectionError when device is unreachable."""
+        device = BirdDogDevice(host="192.168.5.101", port=8080)
+        with patch.object(
+            device,
+            "_request",
+            AsyncMock(side_effect=BirdDogConnectionError("timed out")),
+        ):
+            with self.assertRaises(BirdDogConnectionError):
+                await device.fetch_all_data()
+        await device.close()
+
+    async def test_select_maps_no_source_to_none_and_avoids_unknown(self):
+        """Test BirdDogSourceSelect maps No Source to None when None is in options."""
+        sys.modules["homeassistant.components.select"].SelectEntity = type("SelectEntity", (), {})
+        from custom_components.birddog_ndi.select import BirdDogSourceSelect
+
+        coordinator = MagicMock()
+        coordinator.device = MagicMock()
+        coordinator.device.host = "192.168.5.101"
+        coordinator.data = {
+            "current_source": "No Source",
+            "available_sources": ["CAM1 (HDMI)", "None"],
+        }
+        sel = BirdDogSourceSelect(coordinator, MagicMock())
+        self.assertEqual(sel.current_option, "None")
+        self.assertIn("None", sel.options)
+
+        coordinator.data = {
+            "current_source": "No Source",
+            "available_sources": ["CAM1 (HDMI)"],
+        }
+        self.assertEqual(sel.current_option, "No Source")
+        self.assertIn("No Source", sel.options)
+
+    async def test_play_about_keys_and_nil_operation_mode(self):
+        """Test PLAY /about keys (FirmwareVersion, HardwareVersion, NetworkMask, SerialNumber) and nil op mode."""
+        device = BirdDogDevice(host="192.168.5.61", port=8080)
+
+        async def mock_req(method, ep, **kwargs):
+            if ep == "/about":
+                return {
+                    "FirmwareVersion": "1.0.34",
+                    "HardwareVersion": "PLAY",
+                    "NetworkMask": "255.255.255.0",
+                    "SerialNumber": "00:11:22:33:44:55",
+                }
+            if ep == "/operationmode":
+                return "%!s(<nil>)"
+            if ep == "/connectTo":
+                return {}
+            if ep == "/list":
+                return []
+            if ep == "/analogueaudiooutputgain":
+                return {"mute": False}
+            return {}
+
+        with patch.object(device, "_request", side_effect=mock_req), patch.object(
+            device, "get_realtime_telemetry", AsyncMock(return_value={})
+        ):
+            data = await device.fetch_all_data()
+            self.assertEqual(data["model"], "PLAY")
+            self.assertEqual(data["firmware"], "1.0.34")
+            self.assertEqual(data["netmask"], "255.255.255.0")
+            self.assertEqual(data["mac_address"], "00:11:22:33:44:55")
+            self.assertEqual(data["operation_mode"], "Decode")
+        await device.close()
+
+    async def test_set_audio_mute_falls_back_to_enc_settings(self):
+        """Test set_audio_mute falls back to /enc-settings when analog endpoints fail."""
+        device = BirdDogDevice(host="192.168.5.83", port=8080)
+
+        async def mock_req(method, ep, **kwargs):
+            if ep == "/enc-settings":
+                return {"status": "ok"}
+            raise BirdDogAPIError("404")
+
+        with patch.object(device, "_request", side_effect=mock_req) as mock:
+            self.assertTrue(await device.set_audio_mute(True))
+            mock.assert_any_call("POST", "/enc-settings", json_data={"ndiaudio": "mute"})
+        await device.close()
+
 
 if __name__ == "__main__":
     unittest.main()

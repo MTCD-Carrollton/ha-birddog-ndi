@@ -4,12 +4,14 @@
 - **Organization**: MTCD (`MTCD-Carrollton`)
 - **GitHub Repository**: `MTCD-Carrollton/ha-birddog-ndi`
 - **Domain**: `birddog_ndi`
-- **Active Version**: `v1.3.10`
+- **Active Version**: `v1.3.11`
 - **Live Hardware Fleet**:
-  - `Foyer NDI` (`192.168.5.61`, BirdDog PLAY `1.0.32`)
-  - `Ndi-Fellhall` (`192.168.5.62`, BirdDog PLAY `1.0.32`)
-  - `Ndi-Nursery` (`192.168.5.63`, BirdDog PLAY `1.0.34`)
+  - `NDI-Foyer` (`192.168.5.61`, BirdDog PLAY `1.0.32`)
+  - `NDI-FellHall` (`192.168.5.62`, BirdDog PLAY `1.0.32`)
+  - `NDI-Nursery` (`192.168.5.63`, BirdDog PLAY `1.0.34`)
   - `NDI-FellHall-Cam` (`192.168.5.83`, BirdDog MINI)
+  - `NDI-Decoder` (`192.168.5.101`, currently offline / off-network)
+  - `NDI-Encoder` (`192.168.5.129`, BirdDog MINI Encoder)
 
 ## Current Architecture & Working Capabilities
 1. **NDI Source Discovery & Refresh (`v1.3.8`–`v1.3.10`)**:
@@ -26,4 +28,4 @@
    - Targets `_http._tcp.local.` (`birddog*`) and `_birddog._tcp.local.` with multi-vector deduplication and startup ghost-flow dismissal.
 
 ## Known Minor Opportunities
-- BirdDog PLAY `1.0.32`/`1.0.34` `/about` uses `FirmwareVersion`, `HardwareVersion`, `NetworkMask`, and `SerialNumber` (MAC) keys, and `/operationmode` returns `%!s(<nil>)`; parsing those keys in a separate small pass would populate Firmware, Model, Netmask, and MAC on PLAY units.
+- Verify `Audio Mute` toggle on live BirdDog PLAY units (`192.168.5.61`–`.63`) after updating to `v1.3.11` in HACS.
